@@ -493,6 +493,7 @@ const ICONS = {
   rotate: '<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   key: '<circle cx="8" cy="15" r="3.5"/><path d="m10.5 12.5 8-8M15 7l2.5 2.5"/>',
+  navhead: '<path d="M12 2.5 19 21l-7-4-7 4z" fill="currentColor"/>',
   prev: '<path d="m9 6 6 6-6 6"/>',
   next: '<path d="m15 6-6 6 6 6"/>'
 };
@@ -617,7 +618,8 @@ function setMoving() {
   movingTimer = setTimeout(() => $('map').classList.remove('moving'), 220);
 }
 map.on('zoomstart', setMoving);
-map.on('rotate', setMoving);
+let settingBearing = false;          // true وإحنا اللي بنلف الخريطة (مش المستخدم)
+map.on('rotate', () => { if (!settingBearing) setMoving(); });
 
 const layer = L.layerGroup().addTo(map);
 
@@ -660,10 +662,10 @@ function render() {
   $('emptyCard').hidden = total > 0;
 }
 
-// ---------------------------------------------------------------- موقعي لايف (سهم بيتحرك ويلف معاك)
-let watchId = null, follow = false, firstFix = true, permWarned = false;
-let meLL = null, meMarker = null, gpsHeading = null, gpsMoving = false, compassH = null, shownH = 0;
-let compassOn = false, lastArrow = 0;
+// ---------------------------------------------------------------- موقعي لايف (سهم بيتحرك ويلف معاك + الخريطة تلف مع اتجاهك)
+let watchId = null, follow = false, headUp = false, firstFix = true, permWarned = false;
+let meLL = null, meMarker = null, gpsHeading = null, gpsMoving = false, compassH = null;
+let shownH = 0, mapH = 0, compassOn = false, lastArrow = 0, lastRot = 0, rotWarned = false;
 
 function meIcon() {
   return L.divIcon({
@@ -671,20 +673,39 @@ function meIcon() {
     html: '<div class="meArrow"><svg viewBox="0 0 24 24" width="36" height="36"><path d="M12 2.5 19.4 21 12 16.8 4.6 21Z" fill="#1976d2" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></div>'
   });
 }
-const angDiff = (a, b) => ((a - b + 540) % 360) - 180;
+const angDiff = (a, b) => ((a - b + 540) % 360) - 180;       // أقصر فرق بين زاويتين (-180..180)
+const headingNow = () => (gpsMoving && gpsHeading != null) ? gpsHeading : (compassH != null ? compassH : gpsHeading);
 
+// الخريطة بتلف باتجاه عقارب الساعة بزاوية bearing، يعني الشمال بيظهر على بُعد bearing من فوق.
+// فاتجاهك (heading) بيظهر على الشاشة بزاوية heading + bearing.
 function updArrow() {
   if (!meMarker) return;
   const el = meMarker.getElement();
   if (!el) return;
-  const target = (gpsMoving && gpsHeading != null) ? gpsHeading : (compassH != null ? compassH : gpsHeading);
+  const target = headingNow();
   if (target == null) return;
-  shownH = shownH + angDiff(target, shownH) * 0.35;           // تنعيم الحركة
-  const bearing = map.getBearing ? map.getBearing() : 0;      // لو الخريطة ملفوفة
+  shownH = shownH + angDiff(target, shownH) * 0.35;           // تنعيم
+  const bearing = map.getBearing ? map.getBearing() : 0;
   const a = el.querySelector('.meArrow');
-  if (a) a.style.transform = 'rotate(' + (shownH - bearing) + 'deg)';
+  if (a) a.style.transform = 'rotate(' + (shownH + bearing) + 'deg)';
 }
 map.on('rotate', updArrow);
+
+// وضع "الخريطة تلف معايا": اتجاهك بيبقى دايماً لفوق. لو لفيت يمين الخريطة بتلف شمال زي جوجل ماب.
+function applyHeadUp(now) {
+  if (!headUp || !map.setBearing) return;
+  const target = headingNow();
+  if (target == null) return;
+  mapH = mapH + angDiff(target, mapH) * 0.25;                  // تنعيم
+  if (now - lastRot < 180) return;                              // مرة كل ~0.2 ثانية عشان الأداء
+  const want = (360 - mapH + 360) % 360;
+  if (Math.abs(angDiff(want, map.getBearing())) < 2.5) return;  // تجاهل الاهتزاز الصغير
+  lastRot = now;
+  settingBearing = true;
+  map.setBearing(want);
+  settingBearing = false;
+  updCompass();
+}
 
 function onPos(p) {
   const c = p.coords;
@@ -696,9 +717,18 @@ function onPos(p) {
   } else {
     meMarker.setLatLng(meLL);
   }
-  if (firstFix) { firstFix = false; map.setView(meLL, Math.max(map.getZoom(), 16)); }
-  else if (follow) map.panTo(meLL, { animate: true, duration: 0.4, noMoveStart: true });
+  if (firstFix) {
+    firstFix = false;
+    follow = true;
+    headUp = rotateOn && !!map.setBearing;
+    mapH = headingNow() || 0;
+    updFollowBtn();
+    map.setView(meLL, Math.max(map.getZoom(), 16));
+  } else if (follow) {
+    map.panTo(meLL, { animate: true, duration: 0.4, noMoveStart: true });
+  }
   updArrow();
+  applyHeadUp(performance.now());
 }
 function onPosErr(err) {
   if (err.code === 1 && !permWarned) { permWarned = true; toast('محتاج صلاحية الموقع عشان أعرض مكانك'); }
@@ -724,7 +754,7 @@ function onOrient(e) {
   if (hd == null || isNaN(hd)) return;
   compassH = hd;
   const now = performance.now();
-  if (now - lastArrow > 80) { lastArrow = now; updArrow(); }
+  if (now - lastArrow > 80) { lastArrow = now; updArrow(); applyHeadUp(now); }
 }
 function startCompass() {
   if (compassOn) return;
@@ -748,17 +778,40 @@ function stopWatch() {
   stopCompass();
 }
 
-function updFollowBtn() { $('locBtn').classList.toggle('on', follow); }
+// زرار الموقع: أزرق = الخريطة بتتبعك، والأيقونة بتبقى سهم لما الخريطة بتلف معاك
+function updFollowBtn() {
+  const b = $('locBtn');
+  b.classList.toggle('on', follow);
+  b.innerHTML = ic(headUp ? 'navhead' : 'locate');
+}
 $('locBtn').onclick = () => {
   if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
     DeviceOrientationEvent.requestPermission().catch(() => {});
   }
+  if (!meLL) { follow = true; updFollowBtn(); startWatch(); toast('بحدد موقعك...'); return; }
+  if (follow && headUp) {                       // إلغاء لفّ الخريطة (الشمال لفوق)
+    headUp = false;
+    if (map.setBearing) { settingBearing = true; map.setBearing(0); settingBearing = false; updCompass(); }
+    updFollowBtn();
+    toast('الخريطة ثابتة (الشمال لفوق)');
+    return;
+  }
   follow = true;
+  if (rotateOn && map.setBearing) {
+    headUp = true;
+    mapH = headingNow() || 0;
+    toast('الخريطة بتلف معاك');
+  } else if (!rotateOn && !rotWarned) {
+    rotWarned = true;
+    toast('تدوير الخريطة متوقف. شغّله من زرار 💾');
+  }
   updFollowBtn();
-  if (!meLL) { startWatch(); toast('بحدد موقعك...'); return; }
   map.setView(meLL, Math.max(map.getZoom(), 17));
+  applyHeadUp(performance.now());
 };
-map.on('dragstart', () => { if (follow) { follow = false; updFollowBtn(); } });
+// لو سحبت الخريطة بإيدك: بتبطل تتبعك. ولو لفّيتها بإيدك: بيبطل اللفّ التلقائي
+map.on('dragstart', () => { if (follow || headUp) { follow = false; headUp = false; updFollowBtn(); } });
+map.on('rotate', () => { if (!settingBearing && headUp) { headUp = false; updFollowBtn(); } });
 
 function fitAll() {
   if (data.buildings.length) map.fitBounds(data.buildings.map(b => [b.lat, b.lng]), { padding: [40, 40], maxZoom: 16 });
@@ -769,10 +822,13 @@ function updCompass() {
   if (!map.getBearing) return;
   const b = map.getBearing();
   $('compass').hidden = (b < 1 || b > 359);
-  $('compass').firstElementChild.style.transform = 'rotate(' + (-b) + 'deg)';
+  $('compass').firstElementChild.style.transform = 'rotate(' + b + 'deg)';
 }
 map.on('rotate', updCompass);
-$('compass').onclick = () => { if (map.setBearing) map.setBearing(0); };
+$('compass').onclick = () => {
+  headUp = false; updFollowBtn();
+  if (map.setBearing) { settingBearing = true; map.setBearing(0); settingBearing = false; updCompass(); }
+};
 
 // ---------------------------------------------------------------- move a building's pin
 let movingId = null;
