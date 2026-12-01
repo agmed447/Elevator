@@ -44,7 +44,7 @@
          display:flex; align-items:center; justify-content:center; box-shadow:0 2px 10px rgba(0,0,0,.35); left:12px; }
   #locBtn { bottom:calc(96px + env(safe-area-inset-bottom)); }
   #satBtn { bottom:calc(152px + env(safe-area-inset-bottom)); }
-  #satBtn.on { background:var(--main); color:#fff; }
+  #satBtn.on, .fab.on { background:var(--main); color:#fff; }
 
   #hint { position:absolute; z-index:1100; left:10px; right:10px; bottom:calc(10px + env(safe-area-inset-bottom)); direction:rtl;
           background:rgba(255,255,255,.96); border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.25); padding:9px 10px;
@@ -194,8 +194,21 @@
   .lockcard p { margin:0 0 16px; color:var(--mut); font-size:13px; line-height:1.7; }
   .lockcard input { width:100%; padding:13px 14px; border:1px solid var(--line); border-radius:12px; font-size:16px; margin-bottom:10px; text-align:center; }
   .lockcard input:focus { outline:2px solid var(--main); border-color:transparent; }
-  #lErr, #pwErr { color:var(--red); font-size:13px; min-height:18px; margin-bottom:8px; line-height:1.5; }
+  .lockcard select { width:100%; padding:13px 14px; border:1px solid var(--line); border-radius:12px; font-size:16px; margin-bottom:10px;
+                     background:#fff; color:var(--ink); text-align:center; text-align-last:center; }
+  .lockcard select:focus { outline:2px solid var(--main); border-color:transparent; }
+  #lErr, #pwErr, #tokErr { color:var(--red); font-size:13px; min-height:18px; margin-bottom:8px; line-height:1.5; }
   .linkbtn { background:none; border:0; color:var(--main); margin-top:4px; font-size:13px; padding:8px; }
+  body.viewer .admin-only { display:none !important; }
+  body.viewer .actions { grid-template-columns:1fr; }
+  .month:disabled { cursor:default; }
+  #roleTag { display:inline-block; font-size:10.5px; font-weight:600; background:rgba(255,255,255,.22); padding:1px 9px; border-radius:10px; margin-right:6px; vertical-align:middle; }
+  #whoami { font-size:13px; font-weight:700; margin:0 0 10px; color:var(--main2); }
+  .meArrow { width:36px; height:36px; transition:transform .12s linear; will-change:transform; pointer-events:none; }
+  #syncTag { display:inline-block; font-size:10.5px; font-weight:600; padding:1px 9px; border-radius:10px; margin-right:6px; vertical-align:middle; background:rgba(255,255,255,.22); cursor:pointer; }
+  #syncTag.error { background:#ffcdd2; color:#b71c1c; }
+  .lockcard .chk { text-align:right; background:#f6f7fb; color:#333; font-weight:600; margin-bottom:10px; }
+  .lockcard .chk input { width:20px; height:20px; padding:0; margin:0; border:0; }
   .leaflet-control-attribution { font-size:9px; }
 </style>
 </head>
@@ -203,7 +216,7 @@
 
 <div id="bar">
   <div class="title">
-    <div class="app">صيانة المصاعد</div>
+    <div class="app">صيانة المصاعد <span id="roleTag" hidden>عرض فقط</span><span id="syncTag" hidden></span></div>
     <div class="sub"><span id="monthLabel"></span> · <span id="remainLabel"></span></div>
     <div class="prog"><i id="progFill"></i></div>
   </div>
@@ -237,7 +250,7 @@
   </div>
   <div id="emptyCard" hidden>
     <b>لسه مفيش عمارات</b>
-    <span>اضغط ضغطة طويلة على مكان العمارة في الخريطة لإضافتها، أو استورد بياناتك من زرار البيانات فوق.</span>
+    <span id="emptyTxt">اضغط ضغطة طويلة على مكان العمارة في الخريطة لإضافتها، أو استورد بياناتك من زرار البيانات فوق.</span>
   </div>
   <div id="hint">
     <span class="lg"><i style="background:#d32f2f"></i>عادي لسه</span>
@@ -269,12 +282,15 @@
 
 <div class="modal" id="dataModal">
   <h3>البيانات</h3>
-  <p>الملف بيحتوي كل العمارات (الاسم والموقع ونوع المصعد والملاحظات) وسجل الزيارات كله. احفظه في مكان آمن زي Google Drive، وارفعه تاني وقت ما تحتاج.</p>
-  <button class="btn primary block" id="exportBtn" data-icon="download"> تصدير كل البيانات (ملف)</button>
-  <button class="btn ghost block" id="importBtn" data-icon="upload"> استيراد البيانات من ملف</button>
-  <button class="btn ghost block" id="importLinksBtn" data-icon="pin"> استيراد عمارات من روابط جوجل ماب</button>
+  <div id="whoami"></div>
+  <p class="admin-only">الملف بيحتوي كل العمارات (الاسم والموقع ونوع المصعد والملاحظات) وسجل الزيارات كله. احفظه في مكان آمن زي Google Drive، وارفعه تاني وقت ما تحتاج.</p>
+  <button class="btn primary block admin-only" id="exportBtn" data-icon="download"> تصدير كل البيانات (ملف)</button>
+  <button class="btn ghost block admin-only" id="importBtn" data-icon="upload"> استيراد البيانات من ملف</button>
+  <button class="btn ghost block admin-only" id="importLinksBtn" data-icon="pin"> استيراد عمارات من روابط جوجل ماب</button>
   <button class="btn ghost block" id="rotBtn" data-icon="rotate"> <span id="rotTxt"></span></button>
-  <button class="btn ghost block" id="pwBtn" data-icon="key"> تغيير اسم المستخدم / كلمة السر</button>
+  <button class="btn ghost block admin-only" id="tokBtn" data-icon="key"> مفتاح الحفظ على GitHub</button>
+  <button class="btn ghost block admin-only" id="tokCopyBtn" data-icon="key"> نسخ المفتاح (للصقه على موبايل تاني)</button>
+  <button class="btn ghost block" id="hqBtn" data-icon="layers"> <span id="hqTxt"></span></button>
   <button class="btn ghost block" id="lockBtn" data-icon="lock"> قفل التطبيق (تسجيل خروج)</button>
   <button class="btn ghost block" id="dataClose">إغلاق</button>
   <input type="file" id="importFile" accept=".json,application/json" hidden>
@@ -303,30 +319,30 @@
   </div>
 </div>
 
-<div class="modal" id="pwModal">
-  <h3>تغيير بيانات الدخول</h3>
-  <input type="password" id="pwOld" placeholder="كلمة السر الحالية" autocomplete="current-password">
-  <input type="text" id="pwUser" placeholder="اسم المستخدم" autocapitalize="off" autocomplete="username">
-  <input type="password" id="pwNew" placeholder="كلمة سر جديدة (سيبها فاضية لو مش عاوز تغيّرها)" autocomplete="new-password">
-  <input type="password" id="pwNew2" placeholder="أعد كتابة كلمة السر الجديدة" autocomplete="new-password">
-  <div id="pwErr"></div>
+<div class="modal" id="tokModal">
+  <h3>مفتاح الحفظ على GitHub</h3>
+  <p>عشان التعديلات تتحفظ في ملف البيانات على GitHub محتاج مفتاح (Token). اعمله مرة واحدة: GitHub ← Settings ← Developer settings ← Personal access tokens ← Fine-grained tokens ← Generate new token. اختار مشروع التطبيق بس، وفي Permissions ← Repository permissions اختار <b>Contents = Read and write</b>. انسخ المفتاح والصقه هنا.<br>لو المفتاح عندك على موبايل تاني: افتح 💾 هناك واضغط <b>نسخ المفتاح</b>، والصقه هنا.</p>
+  <input type="password" id="tokInput" placeholder="github_pat_..." dir="ltr" autocomplete="off" autocapitalize="off">
+  <div id="tokErr"></div>
   <div class="row">
-    <button class="btn ghost" id="pwCancel" style="flex:1">إلغاء</button>
-    <button class="btn primary" id="pwSave" style="flex:1">حفظ</button>
+    <button class="btn ghost" id="tokCancel" style="flex:1">لاحقاً</button>
+    <button class="btn primary" id="tokSave" style="flex:1">حفظ المفتاح</button>
   </div>
 </div>
 
 <div id="lock" hidden>
   <div class="lockcard">
     <div class="lockicon" data-icon="lock"></div>
-    <h2 id="lTitle">تسجيل الدخول</h2>
-    <p id="lSub"></p>
-    <input type="text" id="lUser" placeholder="اسم المستخدم" autocapitalize="off" autocomplete="username">
+    <h2>تسجيل الدخول</h2>
+    <p>ادخل باسم المستخدم وكلمة السر.</p>
+    <select id="lUser" aria-label="الحساب">
+      <option value="admin">Admin</option>
+      <option value="eng/aboyossef">Eng/ Abo yossef</option>
+    </select>
     <input type="password" id="lPass" placeholder="كلمة السر" autocomplete="current-password">
-    <input type="password" id="lPass2" placeholder="أعد كتابة كلمة السر" autocomplete="new-password" hidden>
+    <label class="chk"><input type="checkbox" id="lRemember"> تذكّرني (20 دقيقة)</label>
     <div id="lErr"></div>
     <button class="btn primary block" id="lGo">دخول</button>
-    <button class="linkbtn" id="lForgot">نسيت كلمة السر؟</button>
   </div>
 </div>
 
@@ -518,12 +534,18 @@ function askConfirm(title, msg, okText, danger, altText) {
 }
 
 // ---------------------------------------------------------------- data
+const VER_KEY = 'elev_ver';
 let data = loadData();
+let dataVersion = Number(localStorage.getItem(VER_KEY) || 0);
 function loadData() {
   try { return normalizeData(JSON.parse(localStorage.getItem(KEY))); }
   catch (e) { return { buildings: [], visits: {} }; }
 }
-function save() { localStorage.setItem(KEY, JSON.stringify(data)); }
+// نسخة محفوظة على الموبايل (للعرض لو النت قطع). السيرفر هو المصدر الأساسي.
+function cacheLocal() {
+  try { localStorage.setItem(KEY, JSON.stringify(data)); localStorage.setItem(VER_KEY, String(dataVersion)); } catch (e) {}
+}
+function save() { cacheLocal(); if (isAdmin()) schedulePush(); }
 // دمج بيانات ملف مع الموجود (من غير تكرار)
 function mergeData(d) {
   let added = 0;
@@ -562,15 +584,17 @@ map.attributionControl.setPosition('topleft');
 const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19, attribution: '© OpenStreetMap', keepBuffer: 1, updateWhenZooming: false
 });
+const hqOn = localStorage.getItem('elev_hq') !== '0';   // جودة عالية: صور بدقة مضاعفة على الشاشات الحديثة
 const sat = L.layerGroup([
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-    maxZoom: 19, maxNativeZoom: 18, attribution: 'Esri, Maxar, Earthstar Geographics', keepBuffer: 1, updateWhenZooming: false
+    maxZoom: hqOn ? 20 : 19, maxNativeZoom: 18, detectRetina: hqOn,
+    attribution: 'Esri, Maxar, Earthstar Geographics', keepBuffer: 1, updateWhenZooming: false
   }),
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 19, maxNativeZoom: 18, keepBuffer: 1, updateWhenZooming: false
   })
 ]);
-let satOn = localStorage.getItem('elev_sat') === '1';
+let satOn = localStorage.getItem('elev_sat') !== '0';   // القمر الصناعي هو الافتراضي
 function applyBase() {
   if (satOn) { map.removeLayer(osm); sat.addTo(map); }
   else { map.removeLayer(sat); osm.addTo(map); }
@@ -596,7 +620,6 @@ map.on('zoomstart', setMoving);
 map.on('rotate', setMoving);
 
 const layer = L.layerGroup().addTo(map);
-let meMarker = null;
 
 function pinIcon(color, label) {
   return L.divIcon({
@@ -637,17 +660,105 @@ function render() {
   $('emptyCard').hidden = total > 0;
 }
 
-function locate(silent) {
-  if (!navigator.geolocation) return;
-  navigator.geolocation.getCurrentPosition(pos => {
-    const ll = [pos.coords.latitude, pos.coords.longitude];
-    map.setView(ll, 16);
-    if (meMarker) meMarker.setLatLng(ll);
-    else meMarker = L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#1976d2', fillOpacity: 1 }).addTo(map);
-  }, () => { if (!silent) toast('مش قادر أحدد موقعك. تأكد إن الـ GPS شغال وإنك سمحت للمتصفح.'); },
-  { enableHighAccuracy: true, timeout: 10000 });
+// ---------------------------------------------------------------- موقعي لايف (سهم بيتحرك ويلف معاك)
+let watchId = null, follow = false, firstFix = true, permWarned = false;
+let meLL = null, meMarker = null, gpsHeading = null, gpsMoving = false, compassH = null, shownH = 0;
+let compassOn = false, lastArrow = 0;
+
+function meIcon() {
+  return L.divIcon({
+    className: '', iconSize: [36, 36], iconAnchor: [18, 18],
+    html: '<div class="meArrow"><svg viewBox="0 0 24 24" width="36" height="36"><path d="M12 2.5 19.4 21 12 16.8 4.6 21Z" fill="#1976d2" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></div>'
+  });
 }
-$('locBtn').onclick = () => locate(false);
+const angDiff = (a, b) => ((a - b + 540) % 360) - 180;
+
+function updArrow() {
+  if (!meMarker) return;
+  const el = meMarker.getElement();
+  if (!el) return;
+  const target = (gpsMoving && gpsHeading != null) ? gpsHeading : (compassH != null ? compassH : gpsHeading);
+  if (target == null) return;
+  shownH = shownH + angDiff(target, shownH) * 0.35;           // تنعيم الحركة
+  const bearing = map.getBearing ? map.getBearing() : 0;      // لو الخريطة ملفوفة
+  const a = el.querySelector('.meArrow');
+  if (a) a.style.transform = 'rotate(' + (shownH - bearing) + 'deg)';
+}
+map.on('rotate', updArrow);
+
+function onPos(p) {
+  const c = p.coords;
+  meLL = [c.latitude, c.longitude];
+  if (c.heading != null && !isNaN(c.heading)) gpsHeading = c.heading;
+  gpsMoving = c.speed != null && c.speed > 1.2;
+  if (!meMarker) {
+    meMarker = L.marker(meLL, { icon: meIcon(), zIndexOffset: 3000, interactive: false, keyboard: false, rotateWithView: false }).addTo(map);
+  } else {
+    meMarker.setLatLng(meLL);
+  }
+  if (firstFix) { firstFix = false; map.setView(meLL, Math.max(map.getZoom(), 16)); }
+  else if (follow) map.panTo(meLL, { animate: true, duration: 0.4, noMoveStart: true });
+  updArrow();
+}
+function onPosErr(err) {
+  if (err.code === 1 && !permWarned) { permWarned = true; toast('محتاج صلاحية الموقع عشان أعرض مكانك'); }
+}
+
+// البوصلة (لما تكون واقف ومش بتتحرك)
+function compassFromEvent(e) {
+  if (e.webkitCompassHeading != null) return e.webkitCompassHeading;     // iPhone
+  if (e.alpha == null) return null;
+  const d = Math.PI / 180, beta = e.beta || 0;
+  if (Math.abs(beta) < 25) return (360 - e.alpha) % 360;                  // الموبايل مفرود أفقي
+  const x = beta * d, y = (e.gamma || 0) * d, z = e.alpha * d;
+  const cY = Math.cos(y), cZ = Math.cos(z), sX = Math.sin(x), sY = Math.sin(y), sZ = Math.sin(z);
+  const Vx = -cZ * sY - sZ * sX * cY;
+  const Vy = -sZ * sY + cZ * sX * cY;
+  let hd = Math.atan(Vx / Vy);
+  if (Vy < 0) hd += Math.PI; else if (Vx < 0) hd += 2 * Math.PI;
+  return hd / d;
+}
+function onOrient(e) {
+  if (e.type === 'deviceorientation' && e.absolute !== true && e.webkitCompassHeading == null) return;
+  const hd = compassFromEvent(e);
+  if (hd == null || isNaN(hd)) return;
+  compassH = hd;
+  const now = performance.now();
+  if (now - lastArrow > 80) { lastArrow = now; updArrow(); }
+}
+function startCompass() {
+  if (compassOn) return;
+  compassOn = true;
+  window.addEventListener('deviceorientationabsolute', onOrient, true);
+  window.addEventListener('deviceorientation', onOrient, true);
+}
+function stopCompass() {
+  compassOn = false;
+  window.removeEventListener('deviceorientationabsolute', onOrient, true);
+  window.removeEventListener('deviceorientation', onOrient, true);
+}
+
+function startWatch() {
+  if (!navigator.geolocation || watchId !== null) return;
+  watchId = navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+  startCompass();
+}
+function stopWatch() {
+  if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+  stopCompass();
+}
+
+function updFollowBtn() { $('locBtn').classList.toggle('on', follow); }
+$('locBtn').onclick = () => {
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    DeviceOrientationEvent.requestPermission().catch(() => {});
+  }
+  follow = true;
+  updFollowBtn();
+  if (!meLL) { startWatch(); toast('بحدد موقعك...'); return; }
+  map.setView(meLL, Math.max(map.getZoom(), 17));
+};
+map.on('dragstart', () => { if (follow) { follow = false; updFollowBtn(); } });
 
 function fitAll() {
   if (data.buildings.length) map.fitBounds(data.buildings.map(b => [b.lat, b.lng]), { padding: [40, 40], maxZoom: 16 });
@@ -667,6 +778,7 @@ $('compass').onclick = () => { if (map.setBearing) map.setBearing(0); };
 let movingId = null;
 const MOVE_HIDE = ['locBtn', 'satBtn', 'hint', 'qWrap'];
 function startMove(id) {
+  if (!isAdmin()) return;
   const b = data.buildings.find(x => x.id === id);
   if (!b) return;
   closeSheet();
@@ -687,6 +799,7 @@ function endMove() {
 }
 $('moveCancel').onclick = endMove;
 $('moveOk').onclick = () => {
+  if (!isAdmin()) return;
   const b = data.buildings.find(x => x.id === movingId);
   if (b) {
     const c = map.getCenter();
@@ -701,9 +814,10 @@ $('moveOk').onclick = () => {
 let pendingPos = null, editingId = null;
 
 // الضغط المطوّل على الخريطة بيضيف عمارة
-map.on('contextmenu', e => { if (movingId) return; pendingPos = e.latlng; openForm(null); });
+map.on('contextmenu', e => { if (!isAdmin() || movingId) return; pendingPos = e.latlng; openForm(null); });
 
 function openForm(id) {
+  if (!isAdmin()) return;
   editingId = id;
   const b = id ? data.buildings.find(x => x.id === id) : null;
   $('formTitle').textContent = b ? 'تعديل البيانات' : 'إضافة عمارة';
@@ -722,6 +836,7 @@ function closeForm() {
 }
 $('fCancel').onclick = closeForm;
 $('fSave').onclick = () => {
+  if (!isAdmin()) return;
   const name = $('fName').value.trim();
   if (!name) { $('fName').focus(); return; }
   const notes = $('fNotes').value.trim();
@@ -773,7 +888,7 @@ function renderSheet() {
     const done = isDone(b.id, curYear, m);
     const cov = !done && statusOf(b, curYear, m).state === 'covered';
     const cur = curYear === ny && m === nm;
-    grid += `<button class="month ${done ? 'done' : ''} ${cov ? 'cov' : ''} ${cur ? 'cur' : ''}" data-m="${m}">${ic(done ? 'check' : 'circle')}<span>${MONTHS[m - 1]}</span></button>`;
+    grid += `<button class="month ${done ? 'done' : ''} ${cov ? 'cov' : ''} ${cur ? 'cur' : ''}" data-m="${m}" ${isAdmin() ? '' : 'disabled'}>${ic(done ? 'check' : 'circle')}<span>${MONTHS[m - 1]}</span></button>`;
   }
   $('sheet').innerHTML = `
     <div class="head">
@@ -798,12 +913,13 @@ function renderSheet() {
     <div class="actions">
       <a class="btn primary" target="_blank" rel="noopener"
          href="https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}">${ic('nav')}الاتجاهات</a>
-      <button class="btn ghost" id="moveB">${ic('move')}تحريك الموقع</button>
+      ${isAdmin() ? `<button class="btn ghost" id="moveB">${ic('move')}تحريك الموقع</button>
       <button class="btn ghost" id="editB">${ic('edit')}تعديل</button>
-      <button class="btn danger" id="delB">${ic('trash')}حذف</button>
+      <button class="btn danger" id="delB">${ic('trash')}حذف</button>` : ''}
     </div>`;
   $('yPrev').onclick = () => { curYear--; renderSheet(); };
   $('yNext').onclick = () => { curYear++; renderSheet(); };
+  if (isAdmin()) {
   $('sheet').querySelectorAll('.month').forEach(el => {
     el.onclick = () => toggleMonth(b.id, curYear, +el.dataset.m);
   });
@@ -817,8 +933,10 @@ function renderSheet() {
     save(); closeSheet(); render();
     toast('تم حذف العميل');
   };
+  }
 }
 function toggleMonth(id, y, m) {
+  if (!isAdmin()) return;
   const key = ym(y, m);
   const arr = data.visits[id] || [];
   data.visits[id] = arr.includes(key) ? arr.filter(k => k !== key) : [...arr, key];
@@ -826,7 +944,7 @@ function toggleMonth(id, y, m) {
 }
 
 $('backdrop').onclick = () => {
-  if ($('pwModal').classList.contains('show')) closePw();
+  if ($('tokModal').classList.contains('show')) closeTok();
   else if ($('linksModal').classList.contains('show')) closeLinks();
   else if ($('dataModal').classList.contains('show')) closeData();
   else if ($('form').classList.contains('show')) closeForm();
@@ -932,10 +1050,16 @@ $('rotBtn').onclick = () => {
   localStorage.setItem('elev_rot', rotateOn ? '0' : '1');
   location.reload();
 };
+$('hqTxt').textContent = hqOn ? 'جودة القمر الصناعي: عالية (اضغط لتخفيفها لو النت بطيء)' : 'جودة القمر الصناعي: عادية (اضغط لرفعها)';
+$('hqBtn').onclick = () => {
+  localStorage.setItem('elev_hq', hqOn ? '0' : '1');
+  location.reload();
+};
 $('dataBtn').onclick = openData;
 $('dataClose').onclick = closeData;
 
 $('exportBtn').onclick = () => {
+  if (!isAdmin()) return;
   const payload = {
     app: 'elevator-maintenance', version: 2, exportedAt: new Date().toISOString(),
     buildings: data.buildings, visits: data.visits
@@ -957,11 +1081,12 @@ $('importFile').onchange = e => {
   if (!f) return;
   const r = new FileReader();
   r.onload = async () => {
+    if (!isAdmin()) return;
     let d;
     try { d = normalizeData(JSON.parse(r.result)); }
     catch (err) { toast('الملف ده مش ملف بيانات صالح'); return; }
     const choice = await askConfirm('استيراد البيانات',
-      'الملف فيه ' + d.buildings.length + ' عمارة. تحب تضيفها على اللي عندك، ولا تستبدل كل البيانات الحالية بيها؟',
+      'الملف فيه ' + d.buildings.length + ' عمارة. تحب تضيفها على اللي عندك، ولا تستبدل كل البيانات الحالية بيها؟ (التغيير هيتحفظ على السيرفر)',
       'استبدال الكل', true, 'إضافة للموجود');
     if (!choice) return;
     if (choice === 'alt') {
@@ -979,6 +1104,7 @@ $('importFile').onchange = e => {
 
 // ---------------------------------------------------------------- import from Google Maps links
 function openLinks() {
+  if (!isAdmin()) return;
   $('linksText').value = '';
   $('linksMsg').textContent = '';
   $('linksWarranty').checked = false;
@@ -1016,79 +1142,176 @@ $('linksGo').onclick = () => {
   $('linksMsg').textContent = msg;
 };
 
-// ---------------------------------------------------------------- login (قفل التطبيق على الموبايل ده)
-const AUTH_KEY = 'elev_auth_v1';
+// ---------------------------------------------------------------- الحفظ على GitHub (ملف data.json) + الدخول
+const GH_OVERRIDE = '';            // لو التطبيق مش على github.io اكتب هنا 'اسمك/اسم-المشروع'
+const GH_BRANCH = 'data';          // فرع مخصوص للبيانات (مفيش بناء للموقع مع كل حفظ)
+const GH_FILE = 'data.json';
+const TOKEN_KEY = 'elev_gh_token', SESS_KEY = 'elev_sess';
 const AUTO_LOCK_MS = 10 * 60 * 1000;
+const REMEMBER_MS = 20 * 60 * 1000;
+
+// الحسابات (كلمات السر متخزنة مشفّرة)
+const ACCOUNTS = {
+  'admin': { name: 'Admin', role: 'admin', iters: 150000, salt: 'TwTlXxaV83eQBOjmTwkTiA==', hash: 'pXESXsFd66xJVLKvgK8Grilf3seDE74iu9VyRRTMW7Y=' },
+  'eng/aboyossef': { name: 'Eng/ Abo yossef', role: 'viewer', iters: 150000, salt: 'REnmDJ9ek2ZU1Fy2ZDyrjw==', hash: 'GgBdrAO7v/I24pv6YqXQ+7RXjC+zn+X6kGSjTVbDo1A=' },
+};
 const enc = new TextEncoder();
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const getAuth = () => { try { return JSON.parse(localStorage.getItem(AUTH_KEY)); } catch (e) { return null; } };
+const compactName = s => String(s || '').toLowerCase().replace(/\s+/g, '');
 const cryptoOk = () => !!(window.crypto && crypto.subtle);
-
+const findAccount = k => (Object.prototype.hasOwnProperty.call(ACCOUNTS, k) ? ACCOUNTS[k] : null);
 async function hashPass(pass, saltB64, iters) {
   const key = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits(
     { name: 'PBKDF2', hash: 'SHA-256', salt: unb64(saltB64), iterations: iters }, key, 256);
   return b64(bits);
 }
-async function makeAuth(user, pass) {
-  const salt = b64(crypto.getRandomValues(new Uint8Array(16)));
-  const iters = 150000;
-  return { user, salt, iters, hash: await hashPass(pass, salt, iters) };
+
+let sess = null, role = null, hiddenAt = 0, attempts = 0, lockedUntil = 0;
+let dirty = false, pushing = false, pushAgain = false, pushTimer = null;
+let dataSha = null, branchReady = false;
+const isAdmin = () => role === 'admin';
+const getToken = () => localStorage.getItem(TOKEN_KEY) || '';
+
+// ---- GitHub
+function ghRepo() {
+  if (GH_OVERRIDE.includes('/')) { const p = GH_OVERRIDE.split('/'); return { owner: p[0], repo: p[1] }; }
+  const host = location.hostname, parts = location.pathname.split('/').filter(Boolean);
+  if (!host.endsWith('.github.io')) return null;
+  const owner = host.split('.')[0];
+  const repo = parts[0] && !parts[0].includes('.') ? parts[0] : owner + '.github.io';
+  return { owner, repo };
+}
+const ghErr = r => { const e = new Error('gh_' + r.status); e.status = r.status; return e; };
+function toB64(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+const fromB64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)));
+
+async function gh(path, opts) {
+  opts = opts || {};
+  const rp = ghRepo();
+  if (!rp) throw new Error('no_repo');
+  const headers = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+  const t = getToken();
+  if (t) headers.Authorization = 'Bearer ' + t;
+  if (opts.body) headers['Content-Type'] = 'application/json';
+  const res = await fetch('https://api.github.com/repos/' + rp.owner + '/' + rp.repo + path, {
+    method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  let json = null;
+  try { json = await res.json(); } catch (e) {}
+  return { status: res.status, ok: res.ok, json };
 }
 
-let attempts = 0, lockedUntil = 0, located = false, hiddenAt = 0;
+// فرع البيانات بيتعمل أوتوماتيك أول مرة
+async function ensureBranch() {
+  if (branchReady) return;
+  const ref = await gh('/git/ref/heads/' + GH_BRANCH);
+  if (ref.status === 200) { branchReady = true; return; }
+  if (ref.status !== 404) throw ghErr(ref);
+  const repo = await gh('');
+  if (!repo.ok) throw ghErr(repo);
+  const base = await gh('/git/ref/heads/' + repo.json.default_branch);
+  if (!base.ok) throw ghErr(base);
+  const mk = await gh('/git/refs', { method: 'POST', body: { ref: 'refs/heads/' + GH_BRANCH, sha: base.json.object.sha } });
+  if (!mk.ok && mk.status !== 422) throw ghErr(mk);      // 422 = الفرع موجود قبل كده
+  branchReady = true;
+}
 
-function showLock() {
-  const a = getAuth();
+// قراءة للأدمن (بالمفتاح، فورية + بنعرف الـ sha)
+async function loadAdmin() {
+  const r = await gh('/contents/' + GH_FILE + '?ref=' + GH_BRANCH);
+  if (r.status === 404) return { remote: null, sha: null };
+  if (!r.ok) throw ghErr(r);
+  return { remote: JSON.parse(fromB64(r.json.content)), sha: r.json.sha };
+}
+// قراءة للجميع (من غير مفتاح)
+async function loadPublic() {
+  const rp = ghRepo();
+  if (!rp) throw new Error('no_repo');
+  const url = 'https://raw.githubusercontent.com/' + rp.owner + '/' + rp.repo + '/' + GH_BRANCH + '/' + GH_FILE + '?t=' + Date.now();
+  const res = await fetch(url, { cache: 'no-store' });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error('http_' + res.status);
+  return JSON.parse(await res.text());
+}
+async function loadRemote() {
+  if (isAdmin() && getToken()) {
+    const x = await loadAdmin();
+    dataSha = x.sha;
+    return x.remote;
+  }
+  return loadPublic();
+}
+
+// ---- الجلسة والدخول
+function readSess() {
+  for (const st of [sessionStorage, localStorage]) {
+    try {
+      const s = JSON.parse(st.getItem(SESS_KEY));
+      if (s && findAccount(s.key) && (!s.exp || s.exp > Date.now())) return s;
+    } catch (e) {}
+  }
+  return null;
+}
+function saveSess() { clearSess(); (sess.remember ? localStorage : sessionStorage).setItem(SESS_KEY, JSON.stringify(sess)); }
+function clearSess() { sessionStorage.removeItem(SESS_KEY); localStorage.removeItem(SESS_KEY); }
+
+function applyRole() {
+  const acc = sess ? findAccount(sess.key) : null;
+  role = acc ? acc.role : null;
+  document.body.classList.toggle('viewer', role !== 'admin');
+  $('roleTag').hidden = role === 'admin';
+  setSync(role === 'admin' && !getToken() ? 'notoken' : 'saved');
+  $('whoami').textContent = acc ? 'مسجّل دخول باسم: ' + acc.name + (role === 'admin' ? ' (مدير — تعديل كامل)' : ' (عرض فقط)') : '';
+  $('emptyTxt').textContent = role === 'admin'
+    ? 'اضغط ضغطة طويلة على مكان العمارة في الخريطة لإضافتها، أو استورد بياناتك من زرار البيانات فوق.'
+    : 'لسه مفيش عمارات. لما المدير يضيفها هتظهر هنا تلقائياً.';
+}
+
+function showLock(msg) {
   $('lock').hidden = false;
-  $('lUser').value = '';
+  $('lUser').value = localStorage.getItem('elev_last_user') || 'admin';
   $('lPass').value = '';
-  $('lPass2').value = '';
-  $('lPass2').hidden = !!a;
-  $('lForgot').hidden = !a;
-  $('lErr').textContent = '';
-  $('lTitle').textContent = a ? 'تسجيل الدخول' : 'إنشاء حساب';
-  $('lSub').textContent = a
-    ? 'ادخل باسم المستخدم وكلمة السر.'
-    : 'أول مرة؟ اختار اسم مستخدم وكلمة سر، وهتدخل بيهم كل مرة تفتح فيها التطبيق.';
-  $('lGo').textContent = a ? 'دخول' : 'إنشاء الحساب';
+  $('lErr').textContent = msg || '';
 }
-function afterUnlock() {
-  $('lock').hidden = true;
-  sessionStorage.setItem('elev_ok', '1');
-  map.invalidateSize();
-  render();
-  if (!located) { located = true; locate(true); }
-}
-function lockApp() {
-  sessionStorage.removeItem('elev_ok');
+function lockApp(msg) {
+  if (movingId) endMove();
+  clearSess();
+  sess = null; role = null;
+  stopWatch();
   closeSheet();
+  closeData();
   $('listPanel').classList.remove('show');
-  showLock();
+  showLock(msg);
 }
 
 async function tryLogin() {
   const err = m => { $('lErr').textContent = m; };
-  if (!cryptoOk()) { err('المتصفح ده مش بيدعم التأمين. افتح التطبيق من الرابط (https) في كروم.'); return; }
-  const user = $('lUser').value.trim().toLowerCase();
-  const pass = $('lPass').value;
-  const a = getAuth();
+  if (!cryptoOk()) return err('المتصفح ده مش بيدعم التأمين. افتح التطبيق من الرابط (https) في كروم.');
+  const wait = Math.ceil((lockedUntil - Date.now()) / 1000);
+  if (wait > 0) return err('محاولات كتير غلط. استنى ' + wait + ' ثانية وجرّب تاني.');
+  const key = compactName($('lUser').value);
+  const pass = $('lPass').value, remember = $('lRemember').checked;
+  const acc = findAccount(key);
   $('lGo').disabled = true;
+  err('');
   try {
-    if (!a) {
-      if (user.length < 3) return err('اسم المستخدم لازم 3 حروف على الأقل');
-      if (pass.length < 6) return err('كلمة السر لازم 6 حروف أو أرقام على الأقل');
-      if (pass !== $('lPass2').value) return err('كلمتين السر مش متطابقتين');
-      localStorage.setItem(AUTH_KEY, JSON.stringify(await makeAuth(user, pass)));
+    const ref = acc || ACCOUNTS.admin;
+    const hs = await hashPass(pass, ref.salt, ref.iters);
+    if (acc && hs === acc.hash) {
+      attempts = 0;
+      localStorage.setItem('elev_last_user', key);
+      sess = { key, remember, exp: remember ? Date.now() + REMEMBER_MS : 0 };
+      saveSess();
       afterUnlock();
-      toast('تم إنشاء الحساب');
       return;
     }
-    const wait = Math.ceil((lockedUntil - Date.now()) / 1000);
-    if (wait > 0) return err('محاولات كتير غلط. استنى ' + wait + ' ثانية وجرّب تاني.');
-    const h = await hashPass(pass, a.salt, a.iters);
-    if (user === a.user && h === a.hash) { attempts = 0; afterUnlock(); return; }
     attempts++;
     if (attempts >= 5) { attempts = 0; lockedUntil = Date.now() + 30000; return err('محاولات كتير غلط. استنى 30 ثانية.'); }
     err('اسم المستخدم أو كلمة السر غلط');
@@ -1096,65 +1319,190 @@ async function tryLogin() {
   } finally { $('lGo').disabled = false; }
 }
 $('lGo').onclick = tryLogin;
-[$('lUser'), $('lPass'), $('lPass2')].forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter') tryLogin(); }));
+[$('lUser'), $('lPass')].forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter') tryLogin(); }));
 
-$('lForgot').onclick = async () => {
-  const ok = await askConfirm('نسيت كلمة السر؟',
-    'الطريقة الوحيدة إنك تمسح الحساب وكل البيانات من الموبايل ده، وبعدين تعمل حساب جديد وتستورد نسخة احتياطية (لو عندك ملف). متأكد؟',
-    'مسح كل حاجة', true);
-  if (!ok) return;
-  localStorage.removeItem(AUTH_KEY);
-  localStorage.removeItem(KEY);
-  sessionStorage.removeItem('elev_ok');
-  location.reload();
-};
-
-// قفل تلقائي لو التطبيق فضل في الخلفية 10 دقايق
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { hiddenAt = Date.now(); return; }
-  if (getAuth() && $('lock').hidden && hiddenAt && Date.now() - hiddenAt > AUTO_LOCK_MS) lockApp();
-  else render();
-});
-
-// قفل يدوي + تغيير بيانات الدخول
-$('lockBtn').onclick = () => { closeData(); lockApp(); };
-
-function openPw() {
-  const a = getAuth();
-  if (!a) return;
-  $('pwOld').value = ''; $('pwNew').value = ''; $('pwNew2').value = '';
-  $('pwUser').value = a.user;
-  $('pwErr').textContent = '';
+// ---- مفتاح GitHub (للأدمن)
+function openTok() {
+  if (!isAdmin()) return;
+  $('tokInput').value = '';
+  $('tokErr').textContent = '';
   $('dataModal').classList.remove('show');
   $('backdrop').classList.add('show');
-  $('pwModal').classList.add('show');
+  $('tokModal').classList.add('show');
 }
-function closePw() { $('pwModal').classList.remove('show'); $('backdrop').classList.remove('show'); }
-$('pwBtn').onclick = openPw;
-$('pwCancel').onclick = closePw;
-$('pwSave').onclick = async () => {
-  const err = m => { $('pwErr').textContent = m; };
-  const a = getAuth();
-  if (!a || !cryptoOk()) return;
-  const old = $('pwOld').value;
-  const user = $('pwUser').value.trim().toLowerCase();
-  const np = $('pwNew').value;
-  $('pwSave').disabled = true;
+function closeTok() { $('tokModal').classList.remove('show'); $('backdrop').classList.remove('show'); }
+$('tokBtn').onclick = openTok;
+$('tokCopyBtn').onclick = async () => {
+  const t = getToken();
+  if (!t) { toast('مفيش مفتاح محفوظ على الموبايل ده'); return; }
+  try { await navigator.clipboard.writeText(t); toast('تم نسخ المفتاح. الصقه على الموبايل التاني لما يطلبه.'); }
+  catch (e) { toast('مقدرتش أنسخ المفتاح. جرّب تاني.'); }
+};
+$('tokCancel').onclick = closeTok;
+$('tokSave').onclick = async () => {
+  const err = m => { $('tokErr').textContent = m; };
+  const t = $('tokInput').value.trim();
+  if (!t) return err('الصق المفتاح الأول');
+  localStorage.setItem(TOKEN_KEY, t);
+  $('tokSave').disabled = true;
   try {
-    if ((await hashPass(old, a.salt, a.iters)) !== a.hash) return err('كلمة السر الحالية غلط');
-    if (user.length < 3) return err('اسم المستخدم لازم 3 حروف على الأقل');
-    if (np && np.length < 6) return err('كلمة السر الجديدة لازم 6 حروف أو أرقام على الأقل');
-    if (np && np !== $('pwNew2').value) return err('كلمتين السر الجديدتين مش متطابقتين');
-    localStorage.setItem(AUTH_KEY, JSON.stringify(await makeAuth(user, np || old)));
-    closePw();
-    toast('تم حفظ بيانات الدخول الجديدة');
-  } finally { $('pwSave').disabled = false; }
+    const r = await gh('');
+    if (!r.ok) {
+      localStorage.removeItem(TOKEN_KEY);
+      return err(r.status === 401 ? 'المفتاح غلط أو منتهي' : 'المفتاح ده مش شايف مشروع التطبيق. اتأكد إنك اخترت المشروع الصح.');
+    }
+    if (r.json && r.json.permissions && r.json.permissions.push === false) {
+      localStorage.removeItem(TOKEN_KEY);
+      return err('المفتاح ده للقراءة بس. لازم Contents = Read and write');
+    }
+    branchReady = false;
+    closeTok();
+    toast('تم حفظ المفتاح');
+    setSync('saved');
+    if (dirty) pushNow(); else initialSync();
+  } catch (e) {
+    localStorage.removeItem(TOKEN_KEY);
+    err('مش قادر أوصل لـ GitHub. اتأكد من النت.');
+  } finally { $('tokSave').disabled = false; }
 };
 
+// ---- مزامنة البيانات
+function setSync(state) {
+  const el = $('syncTag');
+  if (!isAdmin()) { el.hidden = true; return; }
+  el.hidden = false;
+  el.dataset.state = state;
+  el.className = (state === 'error' || state === 'notoken') ? 'error' : '';
+  el.textContent = state === 'saved' ? '☁ تم الحفظ'
+    : state === 'notoken' ? '⚠ مفيش مفتاح حفظ (اضغط)'
+    : state === 'error' ? '⚠ لم يُحفظ (اضغط للمحاولة)' : '☁ جاري الحفظ…';
+}
+$('syncTag').onclick = () => {
+  if ($('syncTag').dataset.state === 'notoken') openTok();
+  else if (dirty) pushNow();
+};
+
+function applyServerData(r) {
+  r = r || {};
+  data = normalizeData({ buildings: r.buildings || [], visits: r.visits || {} });
+  dataVersion = Number(r.version) || 0;
+  cacheLocal();
+  render();
+  if (curId) { if (data.buildings.some(b => b.id === curId)) renderSheet(); else closeSheet(); }
+  if ($('listPanel').classList.contains('show')) renderList();
+  if ($('q').value) renderSearch();
+}
+
+function schedulePush() {
+  dirty = true;
+  setSync(getToken() ? 'saving' : 'notoken');
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(pushNow, 1500);
+}
+async function pushNow() {
+  if (!sess || !isAdmin()) return;
+  if (!getToken()) { setSync('notoken'); return; }
+  if (pushing) { pushAgain = true; return; }
+  pushing = true;
+  setSync('saving');
+  try {
+    await ensureBranch();
+    const payload = { app: 'elevator-maintenance', version: dataVersion + 1, updatedAt: new Date().toISOString(), buildings: data.buildings, visits: data.visits };
+    const body = { message: 'تحديث البيانات', content: toB64(JSON.stringify(payload)), branch: GH_BRANCH };
+    if (dataSha) body.sha = dataSha;
+    const r = await gh('/contents/' + GH_FILE, { method: 'PUT', body });
+    if (r.ok) {
+      dataSha = r.json.content.sha;
+      dataVersion = payload.version;
+      cacheLocal();
+      dirty = pushAgain;
+      setSync(dirty ? 'saving' : 'saved');
+    } else if (r.status === 409 || r.status === 422) {          // الملف اتغيّر من جهاز تاني
+      const x = await loadAdmin();
+      dataSha = x.sha;
+      applyServerData(x.remote);
+      dirty = false; pushAgain = false;
+      setSync('saved');
+      toast('اتحدّثت البيانات من GitHub (كان في تعديل أحدث)');
+    } else if (r.status === 401 || r.status === 403) {
+      setSync('notoken');
+      toast('مفتاح GitHub مش شغال. حط مفتاح جديد.');
+      openTok();
+    } else {
+      setSync('error');
+    }
+  } catch (e) {
+    setSync('error');
+  }
+  pushing = false;
+  if (pushAgain) { pushAgain = false; pushNow(); }
+}
+
+async function refreshSilently() {
+  if (!sess || dirty || pushing || movingId || $('form').classList.contains('show')) return;
+  try {
+    const remote = await loadRemote();
+    if (remote && Number(remote.version) !== dataVersion) applyServerData(remote);
+  } catch (e) {}
+}
+
+// أول تحميل بعد الدخول (ولو الأدمن لسه ما دخلش المفتاح)
+async function initialSync() {
+  try {
+    const remote = await loadRemote();
+    const local = data;
+    const remoteEmpty = !remote || !(remote.buildings || []).length;
+    if (isAdmin() && remoteEmpty && local.buildings.length) {
+      // ملف GitHub لسه فاضي وعلى الموبايل بيانات: منمسحهاش، وبنعرض رفعها
+      if (!getToken()) return;                       // لحد ما الأدمن يدخل المفتاح
+      const ok = await askConfirm('رفع البيانات لـ GitHub',
+        'ملف البيانات لسه فاضي، وعلى الموبايل ده ' + local.buildings.length + ' عمارة. أرفعهم عشان يظهروا على كل الأجهزة؟',
+        'رفع', false);
+      if (ok) { dataVersion = remote ? Number(remote.version) || 0 : 0; save(); toast('جاري رفع البيانات…'); return; }
+      try { localStorage.setItem('elev_backup', JSON.stringify(local)); } catch (e) {}
+    }
+    applyServerData(remote);
+    if (!isAdmin() && !remote) toast('لسه مفيش بيانات. المدير لازم يرفعها الأول.');
+  } catch (e) {
+    if (!sess) return;
+    toast('مفيش اتصال بالبيانات. بعرض آخر نسخة محفوظة على الموبايل.');
+  }
+}
+
+async function afterUnlock() {
+  applyRole();
+  $('lock').hidden = true;
+  map.invalidateSize();
+  data = loadData();
+  dataVersion = Number(localStorage.getItem(VER_KEY) || 0);
+  render();
+  startWatch();
+  await initialSync();
+  if (isAdmin() && !getToken() && sess) openTok();
+}
+
+// ---- قفل تلقائي + تحديث دوري
+setInterval(() => {
+  if (sess && sess.exp && Date.now() > sess.exp) lockApp('انتهت مدة الدخول (20 دقيقة). ادخل كلمة السر تاني.');
+}, 10000);
+setInterval(() => { if (!document.hidden && sess && $('lock').hidden) refreshSilently(); }, 60000);
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); stopWatch(); return; }
+  if (!sess) return;
+  if (sess.exp && Date.now() > sess.exp) { lockApp('انتهت مدة الدخول (20 دقيقة). ادخل كلمة السر تاني.'); return; }
+  if (!sess.remember && hiddenAt && Date.now() - hiddenAt > AUTO_LOCK_MS) { lockApp(); return; }
+  startWatch();
+  render();
+  refreshSilently();
+  if (dirty) pushNow();
+});
+window.addEventListener('online', () => { if (sess && dirty) pushNow(); });
+$('lockBtn').onclick = () => { closeData(); lockApp(); };
+
 // ---------------------------------------------------------------- start
-render();
-if (getAuth() && sessionStorage.getItem('elev_ok') === '1') afterUnlock();
-else showLock();
+sess = readSess();
+if (sess) afterUnlock(); else showLock();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
